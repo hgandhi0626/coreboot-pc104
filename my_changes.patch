@@ -1,0 +1,665 @@
+diff --git a/payloads/external/SeaBIOS/Makefile.inc b/payloads/external/SeaBIOS/Makefile.inc
+index 7fb63d4712..a200d2ba49 100644
+--- a/payloads/external/SeaBIOS/Makefile.inc
++++ b/payloads/external/SeaBIOS/Makefile.inc
+@@ -12,7 +12,7 @@ all: build
+ 
+ seabios:
+ 	echo "    Cloning SeaBIOS from Git"
+-	git clone http://review.coreboot.org/p/seabios.git seabios
++	git clone https://github.com/coreboot/seabios.git seabios
+ 
+ fetch: seabios
+ 	cd seabios; git show $(TAG-y) >/dev/null 2>&1 ;	if [ $$? -ne 0 ]; \
+diff --git a/src/arch/x86/romcc_console.c b/src/arch/x86/romcc_console.c
+index bfc35bc74c..7b10be38fd 100644
+--- a/src/arch/x86/romcc_console.c
++++ b/src/arch/x86/romcc_console.c
+@@ -33,12 +33,15 @@
+ 
+ void console_hw_init(void)
+ {
++	post_code(0x5C);
+ #if CONFIG_CONSOLE_SERIAL
+ 	uart_init(CONFIG_UART_FOR_CONSOLE);
+ #endif
++	post_code(0x5D);
+ #if CONFIG_CONSOLE_NE2K
+ 	ne2k_init(CONFIG_CONSOLE_NE2K_IO_PORT);
+ #endif
++	post_code(0x5E);
+ }
+ 
+ void console_tx_byte(unsigned char byte)
+@@ -67,6 +70,7 @@ void console_tx_flush(void)
+ 
+ void console_init(void)
+ {
++	post_code(0x5A);
+ 	static const char console_test[] =
+ 		"\n\ncoreboot-"
+ 		COREBOOT_VERSION
+@@ -75,9 +79,12 @@ void console_init(void)
+ 		COREBOOT_BUILD
+ 		" romstage starting...\n";
+ 
++	post_code(0x5B);
+ 	console_hw_init();
++	post_code(0x5F);
+ 
+ 	print_info(console_test);
++	post_code(0x60);
+ }
+ 
+ void die(const char *msg)
+diff --git a/src/cpu/amd/geode_lx/cpubug.c b/src/cpu/amd/geode_lx/cpubug.c
+index 8fa139afb6..b04499210d 100644
+--- a/src/cpu/amd/geode_lx/cpubug.c
++++ b/src/cpu/amd/geode_lx/cpubug.c
+@@ -85,4 +85,5 @@ void cpubug(void)
+ 	pcideadlock();
+ 	disablememoryreadorder();
+ 	printk(BIOS_DEBUG, "Done cpubug fixes \n");
++	post_code(0x41);
+ }
+diff --git a/src/cpu/amd/geode_lx/cpureginit.c b/src/cpu/amd/geode_lx/cpureginit.c
+index 9bc7f80b88..79a934d303 100644
+--- a/src/cpu/amd/geode_lx/cpureginit.c
++++ b/src/cpu/amd/geode_lx/cpureginit.c
+@@ -171,6 +171,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 	/* Castle 2.0 BTM periodic sync period. */
+ 	/*      [40:37] 1 sync record per 256 bytes */
+ 	printk(BIOS_DEBUG, "Castle 2.0 BTM periodic sync period.\n");
++	post_code(0x19);
+ 	msrnum = CPU_PF_CONF;
+ 	msr = rdmsr(msrnum);
+ 	msr.hi |= (0x8 << 5);
+@@ -181,6 +182,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 	 * Enable Quack for fewer re-RAS on the MC
+ 	 */
+ 	printk(BIOS_DEBUG, "Enable Quack for fewer re-RAS on the MC\n");
++	post_code(0x1A);
+ 	msrnum = GLIU0_ARB;
+ 	msr = rdmsr(msrnum);
+ 	msr.hi &= ~ARB_UPPER_DACK_EN_SET;
+@@ -197,6 +199,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 	 * (AES and PCI) to one outstanding transaction.
+ 	 */
+ 	printk(BIOS_DEBUG, " GLIU port active enable\n");
++	post_code(0x1B);
+ 	msrnum = GLIU1_PORT_ACTIVE;
+ 	msr = rdmsr(msrnum);
+ 	msr.lo &= ~0x880;
+@@ -204,10 +207,12 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 
+ 	/* Set the Delay Control in GLCP */
+ 	printk(BIOS_DEBUG, "Set the Delay Control in GLCP\n");
++	post_code(0x1C);
+ 	SetDelayControl(dimm0, dimm1, terminated);
+ 
+ 	/*  Enable RSDC */
+ 	printk(BIOS_DEBUG, "Enable RSDC\n");
++	post_code(0x1D);
+ 	msrnum = CPU_AC_SMM_CTL;
+ 	msr = rdmsr(msrnum);
+ 	msr.lo |= SMM_INST_EN_SET;
+@@ -215,6 +220,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 
+ 	/* FPU imprecise exceptions bit */
+ 	printk(BIOS_DEBUG, "FPU imprecise exceptions bit\n");
++	post_code(0x1E);
+ 	msrnum = CPU_FPU_MSR_MODE;
+ 	msr = rdmsr(msrnum);
+ 	msr.lo |= FPU_IE_SET;
+@@ -223,6 +229,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 	/* Power Savers (Do after BIST) */
+ 	/* Enable Suspend on HLT & PAUSE instructions */
+ 	printk(BIOS_DEBUG, "Enable Suspend on HLT & PAUSE instructions\n");
++	post_code(0x1F);
+ 	msrnum = CPU_XC_CONFIG;
+ 	msr = rdmsr(msrnum);
+ 	msr.lo |= XC_CONFIG_SUSP_ON_HLT | XC_CONFIG_SUSP_ON_PAUSE;
+@@ -230,6 +237,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 
+ 	/* Enable SUSP and allow TSC to run in Suspend (keep speed detection happy) */
+ 	printk(BIOS_DEBUG, "Enable SUSP and allow TSC to run in Suspend\n");
++	post_code(0x20);
+ 	msrnum = CPU_BC_CONF_0;
+ 	msr = rdmsr(msrnum);
+ 	msr.lo |= TSC_SUSP_SET | SUSP_EN_SET;
+@@ -248,9 +256,11 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+ 
+ 	/* Setup throttling delays to proper mode if it is ever enabled. */
+ 	printk(BIOS_DEBUG, "Setup throttling delays to proper mode\n");
++	post_code(0x21);
+ 	msrnum = GLCP_TH_OD;
+ 	msr.hi = 0;
+ 	msr.lo = 0x00000603C;
+ 	wrmsr(msrnum, msr);
+ 	printk(BIOS_DEBUG, "Done cpuRegInit\n");
++	post_code(0x22);
+ }
+diff --git a/src/cpu/amd/geode_lx/geode_lx_init.c b/src/cpu/amd/geode_lx/geode_lx_init.c
+index 1a1986e6de..5dc021fc66 100644
+--- a/src/cpu/amd/geode_lx/geode_lx_init.c
++++ b/src/cpu/amd/geode_lx/geode_lx_init.c
+@@ -40,15 +40,18 @@ static void vsm_end_post_smi(void)
+ static void geode_lx_init(device_t dev)
+ {
+ 	printk(BIOS_DEBUG, "geode_lx_init\n");
++	post_code(0x4A);
+ 
+ 	/* Turn on caching if we haven't already */
+ 	x86_enable_cache();
++	post_code(0x4B);
+ 
+ 	/* Enable the local cpu apics */
+ 	//setup_lapic();
+ 
+ 	// do VSA late init
+ 	vsm_end_post_smi();
++	post_code(0x4C);
+ 
+ 	// Set gate A20 (legacy vsm disables it in late init)
+ 	printk(BIOS_DEBUG, "A20 (0x92): %d\n", inb(0x92));
+@@ -56,6 +59,7 @@ static void geode_lx_init(device_t dev)
+ 	printk(BIOS_DEBUG, "A20 (0x92): %d\n", inb(0x92));
+ 
+ 	printk(BIOS_DEBUG, "CPU geode_lx_init DONE\n");
++	post_code(0x4D);
+ };
+ 
+ static struct device_operations cpu_dev_ops = {
+diff --git a/src/cpu/x86/cache/cache.c b/src/cpu/x86/cache/cache.c
+index 1df9e08014..52daa8297a 100644
+--- a/src/cpu/x86/cache/cache.c
++++ b/src/cpu/x86/cache/cache.c
+@@ -5,5 +5,7 @@ void x86_enable_cache(void)
+ {
+ 	post_code(POST_ENABLING_CACHE);
+ 	printk(BIOS_INFO, "Enabling cache\n");
++	post_code(0x38);
+ 	enable_cache();
++	post_code(0x39);
+ }
+diff --git a/src/device/device.c b/src/device/device.c
+index cf418eb4d1..7024ce7abe 100644
+--- a/src/device/device.c
++++ b/src/device/device.c
+@@ -971,6 +971,7 @@ void dev_enumerate(void)
+ 	struct device *root;
+ 
+ 	printk(BIOS_INFO, "Enumerating buses...\n");
++	post_code(0x2C);
+ 
+ 	root = &dev_root;
+ 
+@@ -983,11 +984,13 @@ void dev_enumerate(void)
+ 
+ 	if (!root->ops || !root->ops->scan_bus) {
+ 		printk(BIOS_ERR, "dev_root missing scan_bus operation");
++		post_code(0x2D);
+ 		return;
+ 	}
+ 	scan_bus(root);
+ 	post_log_clear();
+ 	printk(BIOS_INFO, "done\n");
++	post_code(0x2E);
+ }
+ 
+ /**
+@@ -1081,6 +1084,7 @@ void dev_configure(void)
+ 	print_resource_tree(root, BIOS_SPEW, "After assigning values.");
+ 
+ 	printk(BIOS_INFO, "Done allocating resources.\n");
++	post_code(0x48);
+ }
+ 
+ /**
+@@ -1132,6 +1136,7 @@ static void init_dev(struct device *dev)
+ #if CONFIG_HAVE_MONOTONIC_TIMER
+ 		printk(BIOS_DEBUG, "%s init finished in %ld usecs\n", dev_path(dev),
+ 			stopwatch_duration_usecs(&sw));
++		post_code(0x49);
+ #endif
+ 	}
+ }
+diff --git a/src/device/oprom/realmode/x86.c b/src/device/oprom/realmode/x86.c
+index 14bcbc0134..9419c9a69b 100644
+--- a/src/device/oprom/realmode/x86.c
++++ b/src/device/oprom/realmode/x86.c
+@@ -69,6 +69,7 @@ static void setup_realmode_code(void)
+ 
+ 	printk(BIOS_SPEW, "Real mode stub @%p: %d bytes\n", REALMODE_BASE,
+ 			__realmode_code_size);
++	post_code(0x43);
+ }
+ 
+ static void setup_rombios(void)
+@@ -379,6 +380,7 @@ static u32 VSA_vrRead(u16 classIndex)
+ void do_vsmbios(void)
+ {
+ 	printk(BIOS_DEBUG, "Preparing for VSA...\n");
++	post_code(0x42);
+ 
+ 	/* Set up C interrupt handlers */
+ 	setup_interrupt_handlers();
+@@ -408,20 +410,24 @@ void do_vsmbios(void)
+ 	}
+ 
+ 	printk(BIOS_DEBUG, "Calling VSA module...\n");
++	post_code(0x44);
+ 
+ 	/* ECX gets SMM, EDX gets SYSMEM */
+ 	realmode_call(VSA2_ENTRY_POINT, 0x0, 0x0, MSR_GLIU0_SMM,
+ 			MSR_GLIU0_SYSMEM, 0x0, 0x0);
+ 
+ 	printk(BIOS_DEBUG, "... VSA module returned.\n");
++	post_code(0x45);
+ 
+ 	/* Restart timer 1 */
+ 	outb(0x56, 0x43);
+ 	outb(0x12, 0x41);
+ 
+ 	/* Check that VSA is running OK */
+-	if (VSA_vrRead(SIGNATURE) == VSA2_SIGNATURE)
++	if (VSA_vrRead(SIGNATURE) == VSA2_SIGNATURE){
+ 		printk(BIOS_DEBUG, "VSM: VSA2 VR signature verified.\n");
++		post_code(0x46);
++	}
+ 	else
+ 		printk(BIOS_ERR, "VSM: VSA2 VR signature not valid. Install failed.\n");
+ }
+diff --git a/src/device/root_device.c b/src/device/root_device.c
+index 01852758a2..358498e7a9 100644
+--- a/src/device/root_device.c
++++ b/src/device/root_device.c
+@@ -126,6 +126,7 @@ static void root_dev_scan_bus(device_t bus)
+ 		scan_bridges(link);
+ 
+ 	printk(BIOS_SPEW, "%s for %s done\n", __func__, dev_path(bus));
++	post_code(0x47);
+ }
+ 
+ static void root_dev_reset(struct bus *bus)
+diff --git a/src/mainboard/pcengines/alix2d/romstage.c b/src/mainboard/pcengines/alix2d/romstage.c
+index ce12ab49e5..aa65c511be 100644
+--- a/src/mainboard/pcengines/alix2d/romstage.c
++++ b/src/mainboard/pcengines/alix2d/romstage.c
+@@ -37,6 +37,7 @@
+ /* The ALIX.2D has no SMBus; the setup is hard-wired. */
+ static void cs5536_enable_smbus(void) { }
+ 
++// #include "southbridge/amd/cs5536/early_smbus.c"
+ #include "southbridge/amd/cs5536/early_setup.c"
+ 
+ /* The part is a Hynix hy5du121622ctp-d43.
+@@ -91,6 +92,7 @@ int spd_read_byte(unsigned int device, unsigned int address)
+ 	printk(BIOS_DEBUG, " addr %02x returns %02x\n",
+ 		address, spdbytes[address]);
+ 
++	post_code(0x23);
+ 	return spdbytes[address];
+ }
+ 
+@@ -129,23 +131,33 @@ static void mb_gpio_init(void)
+ void main(unsigned long bist)
+ {
+ 	static const struct mem_controller memctrl[] = {
+-		{.channel0 = {DIMM0}},
+-	};
++        {.channel0 = {DIMM0}},
++    };
++    
++    SystemPreInit();
++    post_code(0x0A);
+ 
+-	SystemPreInit();
+-	msr_init();
++    msr_init();
++    post_code(0x0B);
+ 
+-	cs5536_early_setup();
++    cs5536_early_setup();
++    post_code(0x0C);
+ 
+-	/* NOTE: Must do this AFTER cs5536_early_setup()!
+-	 * It is counting on some early MSR setup for the CS5536.
++    /* NOTE: Must do this AFTER cs5536_early_setup()!
++	 * It is counting on some early MSR setup for the CS5536. 
+ 	 */
+ 	cs5536_setup_onchipuart(1);
++	post_code(0x14);
++
+ 	mb_gpio_init();
++	post_code(0x15);
++
+ 	console_init();
++	post_code(0x16);
+ 
+ 	/* Halt if there was a built in self test failure */
+ 	report_bist_failure(bist);
++	post_code(0x17);
+ 
+ 	pll_reset();
+ 
+@@ -174,14 +186,16 @@ void main(unsigned long bist)
+ 	 *
+ 	 * We use method 1 on Norwich and on this board too.
+ 	 */
+-	post_code(0x02);
+ 	printk(BIOS_ERR, "POST 02\n");
++
+ 	__asm__("wbinvd\n");
+ 	printk(BIOS_ERR, "Past wbinvd\n");
++	post_code(0x2A);
+ 
+ 	/* We are finding the return does not work on this board. Explicitly
+ 	 * call the label that is after the call to us. This is gross, but
+ 	 * sometimes at this level it is the only way out.
+ 	 */
+ 	done_cache_as_ram_main();
++	post_code(0x2B);
+ }
+diff --git a/src/northbridge/amd/lx/northbridge.c b/src/northbridge/amd/lx/northbridge.c
+index ddb8b1e1e5..f575d36521 100644
+--- a/src/northbridge/amd/lx/northbridge.c
++++ b/src/northbridge/amd/lx/northbridge.c
+@@ -398,6 +398,7 @@ static void pci_domain_set_resources(device_t dev)
+ static void pci_domain_enable(device_t dev)
+ {
+ 	printk(BIOS_SPEW, ">> Entering northbridge.c: %s\n", __func__);
++	post_code(0x30);
+ 
+ 	// do this here for now -- this chip really breaks our device model
+ 	northbridge_init_early();
+@@ -441,6 +442,7 @@ static void enable_dev(struct device *dev)
+ {
+ 	printk(BIOS_SPEW, ">> Entering northbridge.c: %s with path %d\n",
+ 		    __func__, dev->path.type);
++	post_code(0x2F);
+ 
+ 	/* Set the operations if it is a special bus type */
+ 	if (dev->path.type == DEVICE_PATH_DOMAIN)
+diff --git a/src/northbridge/amd/lx/northbridgeinit.c b/src/northbridge/amd/lx/northbridgeinit.c
+index 9927542473..8e8d12c9b0 100644
+--- a/src/northbridge/amd/lx/northbridgeinit.c
++++ b/src/northbridge/amd/lx/northbridgeinit.c
+@@ -98,6 +98,42 @@ struct msrinit GeodeLinkPriorityTable[] = {
+ 	{0x0FFFFFFFF, {0x0FFFFFFFF, 0x0FFFFFFFF}},	/*  END */
+ };
+ 
++static void dump_cpu_info(void) {
++    msr_t msr;
++    uint32_t eax, ebx, ecx, edx;
++	int i;
++    
++    // Get CPU ID information
++    __asm__ volatile("cpuid"
++        : "=a" (eax), "=b" (ebx), "=c" (ecx), "=d" (edx)
++        : "a" (1));
++    
++    printk(BIOS_DEBUG, "CPUID(1): EAX=0x%08x EBX=0x%08x ECX=0x%08x EDX=0x%08x\n", 
++           eax, ebx, ecx, edx);
++    printk(BIOS_DEBUG, "CPU Family: %d, Model: %d, Stepping: %d\n",
++           (eax >> 8) & 0xF, (eax >> 4) & 0xF, eax & 0xF);
++    
++    // Read known valid Geode MSRs based on CPU model
++    printk(BIOS_DEBUG, "Reading Geode MSRs...\n");
++    
++    // These are known valid MSRs for AMD Geode GX2
++    struct {
++        uint32_t msr_addr;
++        const char *name;
++    } geode_msrs[] = {
++        {0x1808, "GLCP_SYS_RSTPLL"},
++        {0x180A, "GLCP_DOTPLL"},
++        {0x4000001F, "GeodeLink Control"},
++        {0x400000e3, "GeodeLink Status"},
++        {0, NULL}  // Terminator
++    };
++    
++    for (i = 0; geode_msrs[i].name != NULL; i++) {
++        msr = rdmsr(geode_msrs[i].msr_addr);
++        printk(BIOS_DEBUG, "MSR 0x%08x (%s): 0x%08x:0x%08x\n", 
++               geode_msrs[i].msr_addr, geode_msrs[i].name, msr.hi, msr.lo);
++    }
++}
+ 
+ static void writeglmsr(struct gliutable *gl)
+ {
+@@ -105,8 +141,16 @@ static void writeglmsr(struct gliutable *gl)
+ 
+ 	msr.lo = gl->lo;
+ 	msr.hi = gl->hi;
+-	wrmsr(gl->desc_name, msr);	// MSR - see table above
+-	printk(BIOS_DEBUG, "%s: MSR 0x%08lx, val 0x%08x:0x%08x\n", __func__, gl->desc_name, msr.hi, msr.lo);	// GX3
++	
++	// Log every MSR write attempt
++    printk(BIOS_DEBUG, "%s: ATTEMPTING MSR 0x%08lx, val 0x%08x:0x%08x\n", 
++           __func__, gl->desc_name, msr.hi, msr.lo);
++    
++    wrmsr(gl->desc_name, msr);
++    
++    // This line will only print if the MSR write succeeded
++    printk(BIOS_DEBUG, "%s: SUCCESS MSR 0x%08lx, val 0x%08x:0x%08x\n", 
++           __func__, gl->desc_name, msr.hi, msr.lo);
+ }
+ 
+ static void ShadowInit(struct gliutable *gl)
+@@ -291,6 +335,7 @@ static void GLPCIInit(void)
+ 		    GLPCI_RC_LOWER_WC_SET;
+ 		printk(BIOS_DEBUG, "GLPCI R1: system msr.lo 0x%08x msr.hi 0x%08x\n",
+ 			     msr.lo, msr.hi);
++		post_code(0x3A);
+ 		msrnum = GLPCI_RC1;
+ 		wrmsr(msrnum, msr);
+ 	}
+@@ -305,6 +350,7 @@ static void GLPCIInit(void)
+ 	msr.lo |= GLPCI_RC_LOWER_EN_SET | GLPCI_RC_LOWER_PF_SET;
+ 	printk(BIOS_DEBUG, "GLPCI R2: system msr.lo 0x%08x msr.hi 0x%08x\n", msr.lo,
+ 		     msr.hi);
++	post_code(0x3B);
+ 	msrnum = GLPCI_RC2;
+ 	wrmsr(msrnum, msr);
+ 
+@@ -652,6 +698,7 @@ static void enable_L1_cache(void)
+ 	wrmsr(CPU_RCONF_DEFAULT, msr);
+ 	printk(BIOS_DEBUG, "CPU_RCONF_DEFAULT (1808): 0x%08X:0x%08X\n", msr.hi,
+ 		     msr.lo);
++	post_code(0x35);
+ 
+ 	// RCONF_BYPASS: Cache tablewalk properties and SMM/DMM header access properties.
+ 	// Set to match system memory cache properties.
+@@ -664,6 +711,7 @@ static void enable_L1_cache(void)
+ 
+ 	printk(BIOS_DEBUG, "CPU_RCONF_BYPASS (180A): 0x%08x : 0x%08x\n", msr.hi,
+ 		     msr.lo);
++	post_code(0x36);
+ }
+ 
+ static void enable_L2_cache(void)
+@@ -695,6 +743,7 @@ static void enable_L2_cache(void)
+ 	wrmsr(CPU_BC_L2_CONF, msr);
+ 
+ 	printk(BIOS_DEBUG, "L2 cache enabled\n");
++	post_code(0x37);
+ }
+ 
+ static void setup_lx_cache(void)
+@@ -736,24 +785,43 @@ void northbridge_init_early(void)
+ {
+ 	int i;
+ 	printk(BIOS_DEBUG, "Enter %s\n", __func__);
+-
+-	for (i = 0; gliutables[i]; i++)
+-		GLIUInit(gliutables[i]);
+-
+-	/*  Now that the descriptor to memory is set up. */
+-	/*  The memory controller needs one read to synch its lines before it can be used. */
+-	i = *(volatile int *)0;
+-
+-	GeodeLinkPriority();
++	post_code(0x31);
++
++	dump_cpu_info();
++
++	printk(BIOS_DEBUG, "About to initialize GLIU tables\n");
++    for (i = 0; gliutables[i]; i++) {
++        printk(BIOS_DEBUG, "Initializing GLIU table %d\n", i);
++        GLIUInit(gliutables[i]);
++        printk(BIOS_DEBUG, "Completed GLIU table %d\n", i);
++    }
++
++    printk(BIOS_DEBUG, "GLIU initialization complete, doing memory sync read\n");
++	post_code(0x32);
++    /*  Now that the descriptor to memory is set up. */
++    /*  The memory controller needs one read to synch its lines before it can be used. */
++    i = *(volatile int *)0x10000;
++    printk(BIOS_DEBUG, "Memory sync read completed\n");
++	post_code(0x33);
++
++    printk(BIOS_DEBUG, "About to set GeodeLink Priority\n");
++    GeodeLinkPriority();
++    printk(BIOS_DEBUG, "GeodeLink Priority completed\n");
++	post_code(0x34);
+ 
+ 	setup_lx_cache();
++	post_code(0x3C);
+ 
+ 	rom_shadow_settings();
++	post_code(0x3D);
+ 
+ 	GLPCIInit();
++	post_code(0x3E);
+ 
+ 	ClockGatingInit();
++	post_code(0x3F);
+ 
+ 	__asm__ __volatile__("FINIT\n");
+ 	printk(BIOS_DEBUG, "Exit %s\n", __func__);
++	post_code(0x40);
+ }
+diff --git a/src/northbridge/amd/lx/pll_reset.c b/src/northbridge/amd/lx/pll_reset.c
+index 9fe0c3d524..31bdae8468 100644
+--- a/src/northbridge/amd/lx/pll_reset.c
++++ b/src/northbridge/amd/lx/pll_reset.c
+@@ -66,6 +66,7 @@ static void pll_reset(void)
+ 
+ 	}
+ 	printk(BIOS_DEBUG, "PLL configured.\n");
++	post_code(0x18);
+ 	return;
+ }
+ 
+diff --git a/src/northbridge/amd/lx/raminit.c b/src/northbridge/amd/lx/raminit.c
+index a0371d6c5f..0e9e5c84b0 100644
+--- a/src/northbridge/amd/lx/raminit.c
++++ b/src/northbridge/amd/lx/raminit.c
+@@ -744,7 +744,10 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
+ 	wrmsr(msrnum, msr);
+ 
+ 	banner("DRAM controller init done.\n");
+-	post_code(POST_MEM_SETUP_GOOD);	//0x7E
++	post_code(0x24);	// was POST_MEM_SETUP_GOOD 0x7E
++
++	printk(BIOS_SPEW, "About to do dummy writes for RAM DLL\n");
++	post_code(0x25);  // was 0x7F, Custom post code
+ 
+ 	/* make sure there is nothing stale in the cache */
+ 	/* CAR stack is in the cache __asm__ __volatile__("wbinvd\n"); */
+@@ -755,11 +758,18 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
+ 	for (i = 0; i < 5; i++) {
+ 		ptr = (void *)i;
+ 		*ptr = (unsigned long)i;
++		printk(BIOS_SPEW, "Dummy write %d completed\n", i);
+ 	}
++
++	printk(BIOS_SPEW, "Dummy writes completed, checking DLL\n");
++	post_code(0x26); 
++
+ 	/* SWAPSiF for PBZ 4112 (Errata 34) */
+ 	/* check for failed DLL settings now that we have done a memory write. */
+ 	msrnum = GLCP_DELAY_CONTROLS;
+ 	msr = rdmsr(msrnum);
++	printk(BIOS_SPEW, "DLL delay controls: 0x%08x%08x\n", msr.hi, msr.lo);
++
+ 	if ((msr.lo & 0x7FF) == 0x104) {
+ 
+ 		/* If you had it you would need to clear out the fail boot count flag */
+@@ -774,7 +784,12 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
+ 		msr = rdmsr(msrnum);
+ 		msr.lo |= 1;
+ 		wrmsr(msrnum, msr);
++		printk(BIOS_SPEW, "DLL failed, performing soft reset\n");
++    	post_code(0x27);
++	} else {
++		printk(BIOS_SPEW, "DLL lock successful\n");
++    	post_code(0x28);
+ 	}
+ 	printk(BIOS_INFO, "RAM DLL lock\n");
+-
++	post_code(0x29);
+ }
+diff --git a/src/southbridge/amd/cs5536/early_setup.c b/src/southbridge/amd/cs5536/early_setup.c
+index 705eca66b0..0fc637b51f 100644
+--- a/src/southbridge/amd/cs5536/early_setup.c
++++ b/src/southbridge/amd/cs5536/early_setup.c
+@@ -253,7 +253,10 @@ static void cs5536_early_setup(void)
+ 	msr_t msr;
+ 
+ 	cs5536_setup_extmsr();
++	post_code(0x0C);
++
+ 	cs5536_setup_cis_mode();
++	post_code(0x0D);
+ 
+ 	msr = rdmsr(GLCP_SYS_RSTPLL);
+ 	if (msr.lo & (0x3f << 26)) {
+@@ -263,13 +266,24 @@ static void cs5536_early_setup(void)
+ 	}
+ 	//printk(BIOS_DEBUG, "Setup idsel\n");
+ 	cs5536_setup_idsel();
++	post_code(0x0E);
++
+ 	//printk(BIOS_DEBUG, "Setup iobase\n");
+ 	cs5536_usb_swapsif();
++	post_code(0x0F);
++
+ 	cs5536_setup_iobase();
++	post_code(0x10);
++
+ 	//printk(BIOS_DEBUG, "Setup gpio\n");
+ 	cs5536_setup_gpio();
++	post_code(0x11);
++
+ 	//printk(BIOS_DEBUG, "Setup smbus\n");
+ 	cs5536_enable_smbus();
++	post_code(0x12);
++
+ 	//printk(BIOS_DEBUG, "Setup power button\n");
+ 	cs5536_setup_power_button();
++	post_code(0x13);
+ }
+diff --git a/util/crossgcc/buildgcc b/util/crossgcc/buildgcc
+index 272820fde0..afb3d04bde 100755
+--- a/util/crossgcc/buildgcc
++++ b/util/crossgcc/buildgcc
+@@ -56,7 +56,7 @@ LIBELF_ARCHIVE="http://www.mr511.de/software/libelf-${LIBELF_VERSION}.tar.gz"
+ GCC_ARCHIVE="http://ftpmirror.gnu.org/gcc/gcc-${GCC_VERSION}/gcc-${GCC_VERSION}.tar.bz2"
+ BINUTILS_ARCHIVE="http://ftpmirror.gnu.org/binutils/binutils-${BINUTILS_VERSION}.tar.bz2"
+ GDB_ARCHIVE="http://ftpmirror.gnu.org/gdb/gdb-${GDB_VERSION}.tar.xz"
+-IASL_ARCHIVE="https://acpica.org/sites/acpica/files/acpica-unix-${IASL_VERSION}.tar.gz"
++IASL_ARCHIVE="https://github.com/acpica/acpica/releases/tag/R06_19_15"
+ PYTHON_ARCHIVE="http://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tar.xz"
+ EXPAT_ARCHIVE="http://downloads.sourceforge.net/sourceforge/expat/expat-${EXPAT_VERSION}.tar.gz"
+ # CLANG toolchain archive locations
+@@ -73,7 +73,7 @@ LIBELF_DIR="libelf-${LIBELF_VERSION}"
+ GCC_DIR="gcc-${GCC_VERSION}"
+ BINUTILS_DIR="binutils-${BINUTILS_VERSION}"
+ GDB_DIR="gdb-${GDB_VERSION}"
+-IASL_DIR="acpica-unix-${IASL_VERSION}"
++IASL_DIR="acpica-R06_19_15"
+ PYTHON_DIR="Python-${PYTHON_VERSION}"
+ EXPAT_DIR="expat-${EXPAT_VERSION}"
+ # CLANG toolchain directories

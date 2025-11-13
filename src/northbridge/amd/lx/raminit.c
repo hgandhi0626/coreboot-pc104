@@ -36,6 +36,13 @@ static void banner(const char *s)
 	printk(BIOS_DEBUG, " * %s\n", s);
 }
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
 static void __attribute__((noreturn)) hcf(void)
 {
 	printk(BIOS_EMERG, "DIE\n");
@@ -539,6 +546,8 @@ void sdram_set_registers(const struct mem_controller *ctrl)
 	msr.lo &= ~0xF0;
 	msr.lo |= 0x40;		/* set refresh to 4SDRAM clocks */
 	wrmsr(msrnum, msr);
+	post_code(0x41);
+	delay_2_seconds();
 
 	/* Memory Interleave: Set HOI here otherwise default is LOI */
 	/* msrnum = MC_CF8F_DATA;
@@ -552,7 +561,9 @@ void sdram_set_spd_registers(const struct mem_controller *ctrl)
 	uint8_t spd_byte;
 
 	banner("sdram_set_spd_register");
-	post_code(POST_MEM_SETUP);	// post_70h
+	// post_code(POST_MEM_SETUP);	// post_70h
+	post_code(0x42);
+	delay_2_seconds();
 
 	spd_byte = spd_read_byte(DIMM0, SPD_MODULE_ATTRIBUTES);
 	banner("Check DIMM 0");
@@ -570,23 +581,31 @@ void sdram_set_spd_registers(const struct mem_controller *ctrl)
 		hcf();
 	}
 
-	post_code(POST_MEM_SETUP2);	// post_72h
+	// post_code(POST_MEM_SETUP2);	// post_72h
+	post_code(0x43);
+	delay_2_seconds();
 	banner("Check DDR MAX");
 
 	/* Check that the memory is not overclocked. */
 	checkDDRMax();
 
 	/* Size the DIMMS */
-	post_code(POST_MEM_SETUP3);	// post_73h
+	// post_code(POST_MEM_SETUP3);	// post_73h
+	post_code(0x44);
+	delay_2_seconds();
 	banner("AUTOSIZE DIMM 0");
 	auto_size_dimm(DIMM0);
-	post_code(POST_MEM_SETUP4);	// post_74h
+	// post_code(POST_MEM_SETUP4);	// post_74h
+	post_code(0x45);
+	delay_2_seconds();
 	banner("AUTOSIZE DIMM 1");
 	auto_size_dimm(DIMM1);
 
 	/* Set CAS latency */
 	banner("set cas latency");
-	post_code(POST_MEM_SETUP5);	// post_75h
+	// post_code(POST_MEM_SETUP5);	// post_75h
+	post_code(0x46);
+	delay_2_seconds();
 	setCAS();
 
 	/* Set all the other latencies here (tRAS, tRP....) */
@@ -622,7 +641,9 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
 ;* 9) MRS w/ memory config & reset DLL clear
 ;* 8) DDR SDRAM ready for normal operation
 ;********************************************************************/
-	post_code(POST_MEM_ENABLE);	// post_76h
+	// post_code(POST_MEM_ENABLE);	// post_76h
+	post_code(0x47);
+	delay_2_seconds();
 
 #ifdef TLA_MEMORY_DEBUG
 	/* Only enable MTest for TLA memory debug */
@@ -744,10 +765,12 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
 	wrmsr(msrnum, msr);
 
 	banner("DRAM controller init done.\n");
-	post_code(0x24);	// was POST_MEM_SETUP_GOOD 0x7E
+	post_code(0x48);	// was POST_MEM_SETUP_GOOD 0x7E
+	delay_2_seconds();
 
 	printk(BIOS_SPEW, "About to do dummy writes for RAM DLL\n");
-	post_code(0x25);  // was 0x7F, Custom post code
+	post_code(0x49);  // was 0x7F, Custom post code
+	delay_2_seconds();
 
 	/* make sure there is nothing stale in the cache */
 	/* CAR stack is in the cache __asm__ __volatile__("wbinvd\n"); */
@@ -755,14 +778,27 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
 	/* The RAM dll needs a write to lock on so generate a few dummy writes */
 	/* Note: The descriptor needs to be enabled to point at memory */
 	volatile unsigned long *ptr;
+	unsigned long read_value;
 	for (i = 0; i < 5; i++) {
 		ptr = (void *)i;
 		*ptr = (unsigned long)i;
-		printk(BIOS_SPEW, "Dummy write %d completed\n", i);
+
+		/* ADD READ-BACK VERIFICATION: */
+		read_value = *ptr;                  /* Read back from same address */
+		
+		if (read_value != (unsigned long)i) {
+			printk(BIOS_EMERG, "DRAM write/read FAILED at address %d: wrote 0x%08lX, read 0x%08lX\n", 
+				i, (unsigned long)i, read_value);
+			post_code(0xFD);                /* DRAM failure code */
+			hcf();                          /* Halt and catch fire */
+		}
+		
+		printk(BIOS_SPEW, "Dummy write %d completed, read-back verified\n", i);
 	}
 
 	printk(BIOS_SPEW, "Dummy writes completed, checking DLL\n");
-	post_code(0x26); 
+	post_code(0x4A);
+	delay_2_seconds();
 
 	/* SWAPSiF for PBZ 4112 (Errata 34) */
 	/* check for failed DLL settings now that we have done a memory write. */
@@ -785,11 +821,12 @@ void sdram_enable(int controllers, const struct mem_controller *ctrl)
 		msr.lo |= 1;
 		wrmsr(msrnum, msr);
 		printk(BIOS_SPEW, "DLL failed, performing soft reset\n");
-    	post_code(0x27);
 	} else {
 		printk(BIOS_SPEW, "DLL lock successful\n");
-    	post_code(0x28);
+    	post_code(0x4B);
+		delay_2_seconds();
 	}
 	printk(BIOS_INFO, "RAM DLL lock\n");
-	post_code(0x29);
+	post_code(0x4C);
+	delay_2_seconds();
 }

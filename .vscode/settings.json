@@ -1,0 +1,9 @@
+{
+    "files.associations": {
+        "msr.h": "c",
+        "streams.h": "c",
+        "romstage.h": "c",
+        "loglevel.h": "c",
+        "build.h": "c"
+    }
+}

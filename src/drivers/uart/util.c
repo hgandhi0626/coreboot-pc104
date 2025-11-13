@@ -22,6 +22,13 @@
 #include "option_table.h"
 #endif
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
 unsigned int default_baudrate(void)
 {
 #if !defined(__SMM__) && CONFIG_USE_OPTION_TABLE
@@ -44,5 +51,7 @@ unsigned int default_baudrate(void)
 unsigned int uart_baudrate_divisor(unsigned int baudrate,
 	unsigned int refclk, unsigned int oversample)
 {
+	post_code(0x20);
+	delay_2_seconds();
 	return (1 + (2 * refclk) / (baudrate * oversample)) / 2;
 }

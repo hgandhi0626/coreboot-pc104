@@ -21,6 +21,7 @@
 #define _MEM_POOL_H_
 
 #include <stddef.h>
+#include <console/console.h>
 #include <stdint.h>
 
 /*

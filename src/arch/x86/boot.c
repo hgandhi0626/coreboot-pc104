@@ -5,6 +5,14 @@
 #include <string.h>
 #include <symbols.h>
 
+
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
 /* When the ramstage is relocatable the elf loading ensures an elf image cannot
  * be loaded over the ramstage code. */
 static void jmp_payload_no_bounce_buffer(void *entry)
@@ -36,9 +44,15 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 	printk(BIOS_SPEW, "lb_size  = 0x%08lx\n", lb_size);
 	printk(BIOS_SPEW, "buffer   = 0x%08lx\n", buffer);
 
+	post_code(0x53);
+
 	/* Jump to kernel */
 	__asm__ __volatile__(
 		"	cld	\n\t"
+
+		/* ADD: POST code within assembly - copy coreboot setup */
+        "	movb	$0x54, %%al\n\t"      /* Load POST code 0x54 */
+        "	outb	%%al, $0x80\n\t"       /* Write to POST port */
 #ifdef __x86_64__
 		/* switch back to 32-bit mode */
 		"       push    %4\n\t"
@@ -91,6 +105,11 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 		"	pushl	%%edi\n\t"
 		"	pushl	%%ebx\n\t"
 		/* Save the parameters I was passed */
+
+		/* ADD: POST code - registers saved */
+        "	movb	$0x55, %%al\n\t"      /* POST code 0x55 */
+        "	outb	%%al, $0x80\n\t"
+
 #ifdef __x86_64__
 		"	pushl	$0\n\t"    /* 20 adjust */
 	        "	pushl	%%eax\n\t" /* 16 lb_start */
@@ -107,12 +126,21 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 		"	pushl	%4\n\t" /*  0 elf_boot_notes */
 
 #endif
+
+		"	movb	$0x56, %%al\n\t"      /* POST code 0x56 */
+        "	outb	%%al, $0x80\n\t"
+
 		/* Compute the adjustment */
 		"	xorl	%%eax, %%eax\n\t"
 		"	subl	16(%%esp), %%eax\n\t"
 		"	addl	12(%%esp), %%eax\n\t"
 		"	addl	 8(%%esp), %%eax\n\t"
 		"	movl	%%eax, 20(%%esp)\n\t"
+		
+		/* ADD: POST code - adjustment computed */
+        "	movb	$0x57, %%al\n\t"      /* POST code 0x57 */
+        "	outb	%%al, $0x80\n\t"
+		
 		/* Place a copy of coreboot in its new location */
 		/* Move ``longs'' the coreboot size is 4 byte aligned */
 		"	movl	12(%%esp), %%edi\n\t"
@@ -120,7 +148,16 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 		"	movl	16(%%esp), %%esi\n\t"
 		"	movl	 8(%%esp), %%ecx\n\n"
 		"	shrl	$2, %%ecx\n\t"
+
+		/* ADD: POST code - about to copy coreboot */
+        "	movb	$0x58, %%al\n\t"      /* POST code 0x58 */
+        "	outb	%%al, $0x80\n\t"
+
 		"	rep	movsl\n\t"
+
+		 /* ADD: POST code - coreboot copied */
+        "	movb	$0x59, %%al\n\t"      /* POST code 0x59 */
+        "	outb	%%al, $0x80\n\t"
 
 		/* Adjust the stack pointer to point into the new coreboot image */
 		"	addl	20(%%esp), %%esp\n\t"
@@ -130,13 +167,26 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 		"	jmp	*%%eax\n\t"
 		"1:	\n\t"
 
+		 /* ADD: POST code - jumped to new coreboot location */
+        "	movb	$0x5A, %%al\n\t"      /* POST code 0x5A */
+        "	outb	%%al, $0x80\n\t"
+
 		/* Copy the coreboot bounce buffer over coreboot */
 		/* Move ``longs'' the coreboot size is 4 byte aligned */
 		"	movl	16(%%esp), %%edi\n\t"
 		"	movl	12(%%esp), %%esi\n\t"
 		"	movl	 8(%%esp), %%ecx\n\t"
 		"	shrl	$2, %%ecx\n\t"
+
+		 /* ADD: POST code - about to copy payload */
+        "	movb	$0x5b, %%al\n\t"      /* POST code 0x5B */
+        "	outb	%%al, $0x80\n\t"
+
 		"	rep	movsl\n\t"
+
+		 /* ADD: POST code - about to copy payload */
+        "	movb	$0x5C, %%al\n\t"      /* POST code 0x5C */
+        "	outb	%%al, $0x80\n\t"
 
 		/* Now jump to the loaded image */
 		"	movl	%5, %%eax\n\t"
@@ -185,19 +235,28 @@ static void jmp_payload(void *entry, unsigned long buffer, unsigned long size)
 static void try_payload(struct prog *prog)
 {
 	if (prog_type(prog) == ASSET_PAYLOAD) {
-		if (IS_ENABLED(CONFIG_RELOCATABLE_RAMSTAGE))
+		if (IS_ENABLED(CONFIG_RELOCATABLE_RAMSTAGE)){
+			post_code(0x51);
+			delay_2_seconds();
 			jmp_payload_no_bounce_buffer(prog_entry(prog));
-		else
+		}
+		else{
+			post_code(0x52);
+			delay_2_seconds();
 			jmp_payload(prog_entry(prog),
 					(uintptr_t)prog_start(prog),
 					prog_size(prog));
+		}
 	}
 }
 
 void arch_prog_run(struct prog *prog)
-{
-	if (ENV_RAMSTAGE)
+{	
+	if (ENV_RAMSTAGE) {
+		post_code(0x50);
+		delay_2_seconds();
 		try_payload(prog);
+	}
 	__asm__ volatile (
 #ifdef __x86_64__
 		"jmp  *%%rdi\n"

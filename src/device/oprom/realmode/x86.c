@@ -426,7 +426,7 @@ void do_vsmbios(void)
 	/* Check that VSA is running OK */
 	if (VSA_vrRead(SIGNATURE) == VSA2_SIGNATURE){
 		printk(BIOS_DEBUG, "VSM: VSA2 VR signature verified.\n");
-		post_code(0x46);
+		post_code(0xEE);
 	}
 	else
 		printk(BIOS_ERR, "VSM: VSA2 VR signature not valid. Install failed.\n");

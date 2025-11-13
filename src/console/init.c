@@ -26,6 +26,13 @@
 #include <rules.h>
 #include <version.h>
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 2 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~2 seconds on typical Geode LX */
+}
+
 /* While in romstage, console loglevel is built-time constant. */
 static ROMSTAGE_CONST int console_loglevel = CONFIG_DEFAULT_CONSOLE_LOGLEVEL;
 
@@ -36,6 +43,8 @@ int console_log_level(int msg_level)
 
 void console_init(void)
 {
+	post_code(0x19);
+	delay_2_seconds();
 #if !defined(__PRE_RAM__)
 	console_loglevel = CONFIG_DEFAULT_CONSOLE_LOGLEVEL;
 	get_option(&console_loglevel, "debug_level");
@@ -43,9 +52,23 @@ void console_init(void)
 
 #if CONFIG_EARLY_PCI_BRIDGE && !defined(__SMM__)
 	pci_early_bridge_init();
-#endif
 
+#endif
+	post_code(0x1A);
+	delay_2_seconds();
 	console_hw_init();
+	post_code(0x30);
+	delay_2_seconds();
+
+	/* Send simple test message directly to UART */
+
+	outb('\r', 0x3F8);
+	outb('\n', 0x3F8);
+	outb('O', 0x3F8);
+	outb('K', 0x3F8);
+	outb('\r', 0x3F8);
+	outb('\n', 0x3F8);
+
 
 	printk(BIOS_INFO, "\n\ncoreboot-%s%s %s %s starting...\n",
 		      coreboot_version, coreboot_extra_version, coreboot_build,
@@ -63,4 +86,7 @@ void console_init(void)
 		      "UNKNOWN"
 #endif
 		      );
+	post_code(0x31);
+	delay_2_seconds();
+	
 }

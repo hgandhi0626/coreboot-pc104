@@ -346,7 +346,7 @@ no_msr_11e:
 	call	main
 	addl	$4, %esp
 
-	post_code(0x30)
+	post_code(0xF3)
 
 	/* Disable cache. */
 	movl	%cr0, %eax

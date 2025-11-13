@@ -169,8 +169,6 @@ leave_DCacheSetup:
 	popl	%ecx
 	cmpl	%ecx, %edx
 	je	DCacheSetupGood
-
-	post_code(0xc5)
 DCacheSetupBad:
 	hlt		/* issues */
 	jmp DCacheSetupBad
@@ -181,8 +179,6 @@ DCacheSetupGood:
 	movl	%ebx, %eax
 	movl	%esp, %ebp
 	pushl	%eax
-
-	post_code(0x23)
 
 	/* Call romstage.c main function */
 	call	main

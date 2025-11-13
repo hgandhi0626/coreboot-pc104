@@ -62,6 +62,13 @@ void geodelx_vga_msr_init(void)
 		wrmsr(geodelx_vga_msr[i].msrnum, geodelx_vga_msr[i].msr);
 }
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
  /*
   * This function mirrors the Graphics_Init routine in GeodeROM.
   */
@@ -71,13 +78,21 @@ void graphics_init(void)
 
 	/* SoftVG initialization */
 	printk(BIOS_DEBUG, "Graphics init...\n");
+	post_code(0xB1);
+	delay_2_seconds();
 
 	geodelx_vga_msr_init();
+
+	post_code(0xB2);
+	delay_2_seconds();
 
 	/* Call SoftVG with the main configuration parameters. */
 	/* NOTE: SoftVG expects the memory size to be given in 2MB blocks */
 
 	wClassIndex = (VRC_VG << 8) + VG_CONFIG;
+
+	post_code(0xB3);
+	delay_2_seconds();
 
 	/*
 	 * Graphics Driver Enabled (13)                         0, NO (lets BIOS controls the GP)
@@ -98,6 +113,11 @@ void graphics_init(void)
 			VG_CFG_DSCRT | (CONFIG_VIDEO_MB & VG_MEM_MASK);
 	vrWrite(wClassIndex, wData);
 
+	post_code(0xB4);
+	delay_2_seconds();
+
 	res = vrRead(wClassIndex);
+	post_code(0xB5);
+	delay_2_seconds();
 	printk(BIOS_DEBUG, "VRC_VG value: 0x%04x\n", res);
 }

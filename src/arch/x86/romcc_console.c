@@ -22,6 +22,13 @@
 #include <console/early_print.h>
 #include <console/loglevel.h>
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
 /* Include the sources. */
 #if CONFIG_CONSOLE_SERIAL && CONFIG_DRIVERS_UART_8250IO
 #include "drivers/uart/util.c"
@@ -33,15 +40,16 @@
 
 void console_hw_init(void)
 {
-	post_code(0x5C);
+	post_code(0x1B);
+	delay_2_seconds();
 #if CONFIG_CONSOLE_SERIAL
 	uart_init(CONFIG_UART_FOR_CONSOLE);
 #endif
-	post_code(0x5D);
 #if CONFIG_CONSOLE_NE2K
 	ne2k_init(CONFIG_CONSOLE_NE2K_IO_PORT);
 #endif
-	post_code(0x5E);
+	post_code(0x2A);
+	delay_2_seconds();
 }
 
 void console_tx_byte(unsigned char byte)
@@ -70,21 +78,25 @@ void console_tx_flush(void)
 
 void console_init(void)
 {
-	post_code(0x5A);
-	static const char console_test[] =
-		"\n\ncoreboot-"
-		COREBOOT_VERSION
-		COREBOOT_EXTRA_VERSION
-		" "
-		COREBOOT_BUILD
-		" romstage starting...\n";
+	post_code(0x19);
+	delay_2_seconds();
+	// static const char console_test[] =
+	// 	"\n\ncoreboot-"
+	// 	COREBOOT_VERSION
+	// 	COREBOOT_EXTRA_VERSION
+	// 	" "
+	// 	COREBOOT_BUILD
+	// 	" romstage starting...\n";
 
-	post_code(0x5B);
+	post_code(0x1A);
+	delay_2_seconds();
 	console_hw_init();
-	post_code(0x5F);
+	post_code(0x2B);
+	delay_2_seconds();
 
 	print_info(console_test);
-	post_code(0x60);
+	post_code(0x2C);
+	delay_2_seconds();
 }
 
 void die(const char *msg)

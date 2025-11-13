@@ -72,6 +72,14 @@
 #define IOD_BM(msr, pdid1, bizarro, ibase, imask) {msr, {.hi=(pdid1<<29)|(bizarro<<28)|(ibase>>12), .lo=(ibase<<20)|imask}}
 #define IOD_SC(msr, pdid1, bizarro, en, wen, ren, ibase) {msr, {.hi=(pdid1<<29)|(bizarro<<28), .lo=(en<<24)|(wen<<21)|(ren<<20)|(ibase<<3)}}
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
+
 void print_conf(void);
 void graphics_init(void);
 void do_vsmbios(void);
@@ -399,6 +407,7 @@ static void pci_domain_enable(device_t dev)
 {
 	printk(BIOS_SPEW, ">> Entering northbridge.c: %s\n", __func__);
 	post_code(0x30);
+	delay_2_seconds();
 
 	// do this here for now -- this chip really breaks our device model
 	northbridge_init_early();
@@ -411,7 +420,7 @@ static void pci_domain_enable(device_t dev)
 
 	// print_conf();
 
-	graphics_init();
+	// graphics_init();
 }
 
 static struct device_operations pci_domain_ops = {

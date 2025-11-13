@@ -171,7 +171,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 	/* Castle 2.0 BTM periodic sync period. */
 	/*      [40:37] 1 sync record per 256 bytes */
 	printk(BIOS_DEBUG, "Castle 2.0 BTM periodic sync period.\n");
-	post_code(0x19);
+	post_code(0x36);
+	delay_2_seconds();
 	msrnum = CPU_PF_CONF;
 	msr = rdmsr(msrnum);
 	msr.hi |= (0x8 << 5);
@@ -182,7 +183,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 	 * Enable Quack for fewer re-RAS on the MC
 	 */
 	printk(BIOS_DEBUG, "Enable Quack for fewer re-RAS on the MC\n");
-	post_code(0x1A);
+	post_code(0x37);
+	delay_2_seconds();
 	msrnum = GLIU0_ARB;
 	msr = rdmsr(msrnum);
 	msr.hi &= ~ARB_UPPER_DACK_EN_SET;
@@ -199,7 +201,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 	 * (AES and PCI) to one outstanding transaction.
 	 */
 	printk(BIOS_DEBUG, " GLIU port active enable\n");
-	post_code(0x1B);
+	post_code(0x38);
+	delay_2_seconds();
 	msrnum = GLIU1_PORT_ACTIVE;
 	msr = rdmsr(msrnum);
 	msr.lo &= ~0x880;
@@ -207,12 +210,14 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 
 	/* Set the Delay Control in GLCP */
 	printk(BIOS_DEBUG, "Set the Delay Control in GLCP\n");
-	post_code(0x1C);
+	post_code(0x39);
+	delay_2_seconds();
 	SetDelayControl(dimm0, dimm1, terminated);
 
 	/*  Enable RSDC */
 	printk(BIOS_DEBUG, "Enable RSDC\n");
-	post_code(0x1D);
+	post_code(0x3A);
+	delay_2_seconds();
 	msrnum = CPU_AC_SMM_CTL;
 	msr = rdmsr(msrnum);
 	msr.lo |= SMM_INST_EN_SET;
@@ -220,7 +225,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 
 	/* FPU imprecise exceptions bit */
 	printk(BIOS_DEBUG, "FPU imprecise exceptions bit\n");
-	post_code(0x1E);
+	post_code(0x3B);
+	delay_2_seconds();
 	msrnum = CPU_FPU_MSR_MODE;
 	msr = rdmsr(msrnum);
 	msr.lo |= FPU_IE_SET;
@@ -229,7 +235,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 	/* Power Savers (Do after BIST) */
 	/* Enable Suspend on HLT & PAUSE instructions */
 	printk(BIOS_DEBUG, "Enable Suspend on HLT & PAUSE instructions\n");
-	post_code(0x1F);
+	post_code(0x3C);
+	delay_2_seconds();
 	msrnum = CPU_XC_CONFIG;
 	msr = rdmsr(msrnum);
 	msr.lo |= XC_CONFIG_SUSP_ON_HLT | XC_CONFIG_SUSP_ON_PAUSE;
@@ -237,7 +244,8 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 
 	/* Enable SUSP and allow TSC to run in Suspend (keep speed detection happy) */
 	printk(BIOS_DEBUG, "Enable SUSP and allow TSC to run in Suspend\n");
-	post_code(0x20);
+	post_code(0x3D);
+	delay_2_seconds();
 	msrnum = CPU_BC_CONF_0;
 	msr = rdmsr(msrnum);
 	msr.lo |= TSC_SUSP_SET | SUSP_EN_SET;
@@ -256,11 +264,13 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 
 	/* Setup throttling delays to proper mode if it is ever enabled. */
 	printk(BIOS_DEBUG, "Setup throttling delays to proper mode\n");
-	post_code(0x21);
+	post_code(0x3E);
+	delay_2_seconds();
 	msrnum = GLCP_TH_OD;
 	msr.hi = 0;
 	msr.lo = 0x00000603C;
 	wrmsr(msrnum, msr);
 	printk(BIOS_DEBUG, "Done cpuRegInit\n");
-	post_code(0x22);
+	post_code(0x3F);
+	delay_2_seconds();
 }

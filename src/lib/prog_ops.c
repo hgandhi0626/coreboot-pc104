@@ -30,6 +30,7 @@ void __attribute__ ((weak)) arch_segment_loaded(uintptr_t start, size_t size,
 void prog_run(struct prog *prog)
 {
 	platform_prog_run(prog);
+	post_code(0xF9);
 	arch_prog_run(prog);
 }
 

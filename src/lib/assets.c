@@ -54,7 +54,6 @@ static const struct asset_provider *providers[] = {
 int asset_locate(struct asset *asset)
 {
 	int i;
-
 	boot_device_init();
 
 	for (i = 0; i < ARRAY_SIZE(providers); i++) {

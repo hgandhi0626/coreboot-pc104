@@ -19,6 +19,7 @@
 
 #include <arch/stages.h>
 #include <program_loading.h>
+#include <console/console.h>
 
 void asmlinkage copy_and_run(void)
 {

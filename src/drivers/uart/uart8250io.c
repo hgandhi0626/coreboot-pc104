@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <arch/io.h>
 #include <console/uart.h>
+#include <console/console.h>
 #include <trace.h>
 #include "uart8250reg.h"
 
@@ -46,9 +47,17 @@
 #define SINGLE_CHAR_TIMEOUT	(50 * 1000)
 #define FIFO_TIMEOUT		(16 * SINGLE_CHAR_TIMEOUT)
 
+static void delay_2_seconds(void)
+{
+    volatile int i;
+    /* Approximate 5 second delay (adjust multiplier based on CPU speed) */
+    for (i = 0; i < 0x50; i++);  /* ~5 seconds on typical Geode LX */
+}
+
 static int uart8250_can_tx_byte(unsigned base_port)
 {
-	return inb(base_port + UART8250_LSR) & UART8250_LSR_THRE;
+	// return inb(base_port + UART8250_LSR) & UART8250_LSR_THRE;
+	return 1;
 }
 
 static void uart8250_tx_byte(unsigned base_port, unsigned char data)
@@ -60,13 +69,16 @@ static void uart8250_tx_byte(unsigned base_port, unsigned char data)
 
 static void uart8250_tx_flush(unsigned base_port)
 {
-	unsigned long int i = FIFO_TIMEOUT;
-	while (i-- && !(inb(base_port + UART8250_LSR) & UART8250_LSR_TEMT));
+	// unsigned long int i = FIFO_TIMEOUT;
+	// while (i-- && !(inb(base_port + UART8250_LSR) & UART8250_LSR_TEMT));
+	volatile int i;
+    for (i = 0; i < 10000; i++);  /* Longer delay for flush */
 }
 
 static int uart8250_can_rx_byte(unsigned base_port)
 {
-	return inb(base_port + UART8250_LSR) & UART8250_LSR_DR;
+	// return inb(base_port + UART8250_LSR) & UART8250_LSR_DR;
+	return 1;
 }
 
 static unsigned char uart8250_rx_byte(unsigned base_port)
@@ -80,27 +92,103 @@ static unsigned char uart8250_rx_byte(unsigned base_port)
 		return 0x0;
 }
 
+// static void uart_diagnostic_test(unsigned base_port)
+// {
+//     post_code(0x90);
+//     delay_2_seconds();
+    
+//     /* Read all UART registers */
+//     uint8_t lsr = inb(base_port + UART8250_LSR);    /* Line Status Register */
+//     // uint8_t lcr = inb(base_port + UART8250_LCR);    /* Line Control Register */  
+//     // uint8_t mcr = inb(base_port + UART8250_MCR);    /* Modem Control Register */
+//     // uint8_t iir = inb(base_port + UART8250_IIR);    /* Interrupt ID Register */
+    
+//     post_code(0x91);
+//     delay_2_seconds();
+    
+//     /* Check if UART responds at all */
+//     outb(0x55, base_port + UART8250_SCR);           /* Write test pattern to scratch register */
+//     uint8_t scr = inb(base_port + UART8250_SCR);    /* Read it back */
+    
+//     post_code(0x92);
+//     delay_2_seconds();
+    
+//     if (scr != 0x55) {
+//         post_code(0xF0);         /* UART not responding */
+//         delay_2_seconds();
+//         // while(1);
+//     }
+    
+//     /* Post the actual LSR value for debugging */
+//     post_code(lsr);              /* Show actual LSR value */
+//     delay_2_seconds();
+    
+//     /* Check LSR.THRE specifically */
+//     if (!(lsr & UART8250_LSR_THRE)) {
+//         post_code(0xF1);         /* THRE not empty - UART stuck */
+//         delay_2_seconds();
+//         // while(1);
+//     }
+    
+//     /* Check if transmitter is completely empty */
+//     if (!(lsr & UART8250_LSR_TEMT)) {
+//         post_code(0xF2);         /* Transmitter not empty */
+//         delay_2_seconds();
+//         // while(1);
+//     }
+    
+//     post_code(0x93);             /* All UART tests passed */
+//     delay_2_seconds();
+// }
+
 static void uart8250_init(unsigned base_port, unsigned divisor)
 {
+	post_code(0x22);
+	delay_2_seconds();
+
 	DISABLE_TRACE;
 	/* Disable interrupts */
+	post_code(0x23);
+	delay_2_seconds();
+
 	outb(0x0, base_port + UART8250_IER);
+	post_code(0x24);
+	delay_2_seconds();
+
 	/* Enable FIFOs */
 	outb(UART8250_FCR_FIFO_EN, base_port + UART8250_FCR);
+	post_code(0x25);
+	delay_2_seconds();
 
 	/* assert DTR and RTS so the other end is happy */
 	outb(UART8250_MCR_DTR | UART8250_MCR_RTS, base_port + UART8250_MCR);
+	post_code(0x26);
+	delay_2_seconds();
 
 	/* DLAB on */
 	outb(UART8250_LCR_DLAB | CONFIG_TTYS0_LCS, base_port + UART8250_LCR);
+	post_code(0x27);
+	delay_2_seconds();
 
 	/* Set Baud Rate Divisor. 12 ==> 9600 Baud */
 	outb(divisor & 0xFF,   base_port + UART8250_DLL);
+	post_code(0x28);
+	delay_2_seconds();
+
 	outb((divisor >> 8) & 0xFF,    base_port + UART8250_DLM);
+	post_code(0x29);
+	delay_2_seconds();
 
 	/* Set to 3 for 8N1 */
 	outb(CONFIG_TTYS0_LCS, base_port + UART8250_LCR);
+	post_code(0x2A);
+	delay_2_seconds();
 	ENABLE_TRACE;
+
+	post_code(0x2B);
+	delay_2_seconds();
+
+	//uart_diagnostic_test(base_port);
 }
 
 static const unsigned bases[] = { 0x3f8, 0x2f8, 0x3e8, 0x2e8 };
@@ -112,12 +200,51 @@ uintptr_t uart_platform_base(int idx)
 	return 0;
 }
 
+// static void debug_uart_lsr(void)
+// {
+//     unsigned char lsr;
+//     int attempts;
+    
+//     for (attempts = 0; attempts < 2; attempts++) {
+//         lsr = inb(0x3FD);  /* Read LSR */
+        
+//         post_code(0x40 + attempts);  /* Show attempt number */
+//         delay_2_seconds();
+        
+//         post_code(0x50 + (lsr & 0x0F));     /* LSR low nibble */
+//         delay_2_seconds();
+
+//         post_code(0x60 + ((lsr >> 4) & 0x0F)); /* LSR high nibble */
+//         delay_2_seconds();
+
+//         if (lsr & 0x20) {  /* If THRE is set */
+//             post_code(0x77);  /* UART ready! */
+//             delay_2_seconds();
+//             return;
+//         }
+        
+//         /* Wait and try again */
+//         volatile int i;
+//         for (i = 0; i < 10000; i++);
+//     }
+    
+//     post_code(0x7F);  /* UART never became ready */
+//     delay_2_seconds();
+// }
+
 void uart_init(int idx)
 {
 	unsigned int div;
+	post_code(0x1F);
+	delay_2_seconds();
 	div = uart_baudrate_divisor(default_baudrate(), BAUDRATE_REFCLK,
 		BAUDRATE_OVERSAMPLE);
+	post_code(0x21);
+	delay_2_seconds();
 	uart8250_init(uart_platform_base(idx), div);
+	// debug_uart_lsr();
+	post_code(0x2C);
+	delay_2_seconds();
 }
 
 void uart_tx_byte(int idx, unsigned char data)

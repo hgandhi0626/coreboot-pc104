@@ -243,7 +243,6 @@ void cs5536_setup_onchipuart(int uart)
 	}
 }
 
-
 /* note: you can't do prints in here in most cases,
  * and we don't want to hang on serial, so they are
  * commented out

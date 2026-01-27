@@ -12,8 +12,9 @@
 #include <spd.h>
 #include "southbridge/amd/cs5536/early_smbus.c"
 #include "southbridge/amd/cs5536/early_setup.c"
-#include <superio/winbond/common/winbond.h>
+// #include <superio/winbond/common/winbond.h>
 #include <superio/winbond/w83627hf/w83627hf.h>
+#include <superio/winbond/w83627hf/early_serial.c>
 #include <northbridge/amd/lx/raminit.h>
 
 #define SERIAL_DEV PNP_DEV(0x2e, W83627HF_SP1)
@@ -34,7 +35,7 @@ void main(unsigned long bist)
 {
 
 	static const struct mem_controller memctrl [] = {
-		{.channel0 = {DIMM0, DIMM1}}
+		{.channel0 = {DIMM0}}
 	};
 
 	SystemPreInit();
@@ -47,7 +48,8 @@ void main(unsigned long bist)
 	 * for cs5536
 	 */
 	cs5536_disable_internal_uart();
-	winbond_enable_serial(SERIAL_DEV, CONFIG_TTYS0_BASE);
+	w83627hf_set_clksel_48(SERIAL_DEV);
+	w83627hf_enable_serial(SERIAL_DEV, CONFIG_TTYS0_BASE);
 	console_init();
 
 	/* Halt if there was a built in self test failure */
@@ -55,7 +57,7 @@ void main(unsigned long bist)
 
 	pll_reset();
 
-	cpuRegInit(0, DIMM0, DIMM1, DRAM_TERMINATED);
+	cpuRegInit(0, DIMM0, DRAM_TERMINATED);
 
 	sdram_initialize(1, memctrl);
 

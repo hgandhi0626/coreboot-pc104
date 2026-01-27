@@ -68,5 +68,6 @@ void winbond_enable_serial(pnp_devfn_t dev, u16 iobase)
 	pnp_set_enable(dev, 0);
 	pnp_set_iobase(dev, PNP_IDX_IO0, iobase);
 	pnp_set_enable(dev, 1);
+	// pnp_write_config(dev, 0xF0, 0x00);
 	pnp_exit_conf_state(dev);
 }

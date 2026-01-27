@@ -11,6 +11,9 @@ config BOARD_SPECIFIC_OPTIONS # dummy
 	select UDELAY_TSC
 	select BOARD_ROMSIZE_KB_256
 	select POWER_BUTTON_FORCE_ENABLE
+	select ACPI
+	select HAVE_ACPI_TABLES
+	select SUPERIO_ITE_IT8888G
 
 config MAINBOARD_DIR
 	string

@@ -121,11 +121,11 @@ static void dump_cpu_info(void) {
         uint32_t msr_addr;
         const char *name;
     } geode_msrs[] = {
-        {0x1808, "GLCP_SYS_RSTPLL"},
-        {0x180A, "GLCP_DOTPLL"},
+        {GLCP_SYS_RSTPLL, "GLCP_SYS_RSTPLL"},
+        {GLCP_DOTPLL, "GLCP_DOTPLL"},
         {0x4000001F, "GeodeLink Control"},
         {0x400000e3, "GeodeLink Status"},
-        {0, NULL}  // Terminator
+        {0, NULL}  // TerminatorGeode
     };
     
     for (i = 0; geode_msrs[i].name != NULL; i++) {

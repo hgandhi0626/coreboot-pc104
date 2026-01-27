@@ -82,10 +82,10 @@ static const struct delay_controls {
  * @param dimm1 The SMBus address of DIMM 1 (mainboard dependent).
  * @param terminated The bus is terminated. (mainboard dependent).
  */
-static void SetDelayControl(u8 dimm0, u8 dimm1, int terminated)
+static void SetDelayControl(u8 dimm0, int terminated)
 {
 	u32 glspeed;
-	u8 spdbyte0, spdbyte1, dimms, i;
+	u8 spdbyte0, dimms, i;
 	msr_t msr;
 
 	glspeed = GeodeLinkSpeed();
@@ -126,23 +126,23 @@ static void SetDelayControl(u8 dimm0, u8 dimm1, int terminated)
 		spdbyte0 = 0;
 	}
 
-	spdbyte1 = spd_read_byte(dimm1, SPD_PRIMARY_SDRAM_WIDTH);
-	if (spdbyte1 != 0xFF) {
-		dimms++;
-		spdbyte1 = (u8)64 / spdbyte1 *
-			   (u8)(spd_read_byte(dimm1, SPD_NUM_DIMM_BANKS));
-	} else {
-		spdbyte1 = 0;
-	}
+	// spdbyte1 = spd_read_byte(dimm1, SPD_PRIMARY_SDRAM_WIDTH);
+	// if (spdbyte1 != 0xFF) {
+	// 	dimms++;
+	// 	spdbyte1 = (u8)64 / spdbyte1 *
+	// 		   (u8)(spd_read_byte(dimm1, SPD_NUM_DIMM_BANKS));
+	// } else {
+	// 	spdbyte1 = 0;
+	// }
 
 	/* Zero GLCP_DELAY_CONTROLS MSR */
 	msr.hi = msr.lo = 0;
 
-	/* Save some power, disable clock to second DIMM if it is empty. */
-	if (spdbyte1 == 0)
-		msr.hi |= DELAY_UPPER_DISABLE_CLK135;
+	// /* Save some power, disable clock to second DIMM if it is empty. */
+	// if (spdbyte1 == 0)
+	// 	msr.hi |= DELAY_UPPER_DISABLE_CLK135;
 
-	spdbyte0 += spdbyte1;
+	// spdbyte0 += spdbyte1;
 
 	if ((dimms == 1) && (terminated == DRAM_TERMINATED)) {
 		msr.hi = 0xF2F100FF;
@@ -163,7 +163,7 @@ static void SetDelayControl(u8 dimm0, u8 dimm1, int terminated)
 	wrmsr(GLCP_DELAY_CONTROLS, msr);
 }
 
-void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
+void cpuRegInit(int debug_clock_disable, u8 dimm0, int terminated)
 {
 	int msrnum;
 	msr_t msr;
@@ -208,7 +208,7 @@ void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated)
 	/* Set the Delay Control in GLCP */
 	printk(BIOS_DEBUG, "Set the Delay Control in GLCP\n");
 	post_code(0x1C);
-	SetDelayControl(dimm0, dimm1, terminated);
+	SetDelayControl(dimm0, terminated);
 
 	/*  Enable RSDC */
 	printk(BIOS_DEBUG, "Enable RSDC\n");

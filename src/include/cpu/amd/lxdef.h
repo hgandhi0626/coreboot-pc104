@@ -416,6 +416,8 @@
 #define GLCP_TH_OD				(MSR_GLCP + 0x1E)
 #define GLCP_FIFOCTL			(MSR_GLCP + 0x5E)
 #define GLCP_BIST				GLCP_FIFOCTL
+#define GLCP_DOTPLL				(MSR_GLCP + 0x15)
+#define GLCP_SYS_RSTPLL 		(MSR_GLCP + 0x14)
 
 #define MSR_INIT				(MSR_GLCP + 0x33)
 
@@ -632,7 +634,7 @@
 
 #if !defined(__ASSEMBLER__)
 #if defined(__PRE_RAM__)
-void cpuRegInit(int debug_clock_disable, u8 dimm0, u8 dimm1, int terminated);
+void cpuRegInit(int debug_clock_disable, u8 dimm0, int terminated);
 void SystemPreInit(void);
 #endif
 void cpubug(void);

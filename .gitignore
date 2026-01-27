@@ -5,6 +5,7 @@
 .ccwrap
 build/
 coreboot-builds/
+payloads/external/linux/
 payloads/external/FILO/filo/
 payloads/external/GRUB2/grub2/
 payloads/external/SeaBIOS/seabios/

@@ -25,31 +25,31 @@
 #include <device/pnp.h>
 #include "w83627hf.h"
 
-static void pnp_enter_ext_func_mode(pnp_devfn_t dev)
-{
-	u16 port = dev >> 8;
-	outb(0x87, port);
-	outb(0x87, port);
-}
+// static void pnp_enter_ext_func_mode(pnp_devfn_t dev)
+// {
+// 	u16 port = dev >> 8;
+// 	outb(0x87, port);
+// 	outb(0x87, port);
+// }
 
-static void pnp_exit_ext_func_mode(pnp_devfn_t dev)
-{
-	u16 port = dev >> 8;
-	outb(0xaa, port);
-}
+// static void pnp_exit_ext_func_mode(pnp_devfn_t dev)
+// {
+// 	u16 port = dev >> 8;
+// 	outb(0xaa, port);
+// }
 
-/*
- * We duplicate this function, for non-ROMCC boards, from early_serial.c to
- * work around a limitation of ROMCC where we can no make early_serial.c into
- * link-time symbols and #include early_serial.c.
- */
-void w83627hf_set_clksel_48(pnp_devfn_t dev)
-{
-	u8 reg8;
+// /*
+//  * We duplicate this function, for non-ROMCC boards, from early_serial.c to
+//  * work around a limitation of ROMCC where we can no make early_serial.c into
+//  * link-time symbols and #include early_serial.c.
+//  */
+// void w83627hf_set_clksel_48(pnp_devfn_t dev)
+// {
+// 	u8 reg8;
 
-	pnp_enter_ext_func_mode(dev);
-	reg8 = pnp_read_config(dev, 0x24);
-	reg8 |= (1 << 6); /* Set CLKSEL (clock input on pin 1) to 48MHz. */
-	pnp_write_config(dev, 0x24, reg8);
-	pnp_exit_ext_func_mode(dev);
-}
+// 	pnp_enter_ext_func_mode(dev);
+// 	reg8 = pnp_read_config(dev, 0x24);
+// 	reg8 |= (1 << 6); /* Set CLKSEL (clock input on pin 1) to 48MHz. */
+// 	pnp_write_config(dev, 0x24, reg8);
+// 	pnp_exit_ext_func_mode(dev);
+// }

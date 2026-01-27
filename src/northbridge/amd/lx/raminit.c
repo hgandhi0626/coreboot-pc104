@@ -31,6 +31,11 @@ static const unsigned char NumColAddr[] = {
 	0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F
 };
 
+static void delay_2_seconds(void){
+	unsigned long i;
+	for (i = 0; i < 0x50000; i++) {}
+}
+
 static void banner(const char *s)
 {
 	printk(BIOS_DEBUG, " * %s\n", s);
@@ -171,18 +176,36 @@ static void auto_size_dimm(unsigned int dimm)
 
 static void checkDDRMax(void)
 {
-	uint8_t spd_byte0, spd_byte1;
+	uint8_t spd_byte0;
 	uint16_t speed;
+
+	printk(BIOS_DEBUG, "checkDDRMax enter\n");
 
 	/* PC133 identifier */
 	spd_byte0 = spd_read_byte(DIMM0, SPD_MIN_CYCLE_TIME_AT_CAS_MAX);
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_MIN_CYCLE_TIME_AT_CAS_MAX);
+	
+	post_code(0xA0);
+	delay_2_seconds();
+
+	printk(BIOS_DEBUG, "SPD DIMM0 raw=0x%02x\n", spd_byte0);
+	
+	post_code(spd_byte0);
+	delay_2_seconds();
+
+	post_code(0xA1);
+	delay_2_seconds();
+
+	// post_code(spd_byte1);
+	// delay_2_seconds();
+
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_MIN_CYCLE_TIME_AT_CAS_MAX);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	
 
 	/* I don't think you need this check.
 	   if (spd_byte0 >= 0xA0 || spd_byte1 >= 0xA0){
@@ -191,10 +214,18 @@ static void checkDDRMax(void)
 	   hcf();
 	   } */
 
-	/* Use the slowest DIMM */
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// /* Use the slowest DIMM */
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
+
+	uint8_t denom = ((spd_byte0 >> 4) * 10) + (spd_byte0 & 0x0F);
+    printk(BIOS_DEBUG, "Computed denom=%u\n", denom);
+    if (!denom) {
+        printk(BIOS_EMERG, "Invalid SPD min cycle time (denom=0)\n");
+        post_code(0xA7);
+        hcf();
+    }
 
 	/* Turn SPD ns time into MHz. Check what the asm does to this math. */
 	speed = 20000 / (((spd_byte0 >> 4) * 10) + (spd_byte0 & 0x0F));
@@ -202,7 +233,7 @@ static void checkDDRMax(void)
 	/* current speed > max speed? */
 	if (GeodeLinkSpeed() > speed) {
 		printk(BIOS_EMERG, "DIMM overclocked. Check GeodeLink Speed\n");
-		post_code(POST_PLL_MEM_FAIL);
+		post_code(0xA8);
 		hcf();
 	}
 }
@@ -211,8 +242,8 @@ const uint16_t REF_RATE[] = { 15, 3, 7, 31, 62, 125 };	/* ns */
 
 static void set_refresh_rate(void)
 {
-	uint8_t spd_byte0, spd_byte1;
-	uint16_t rate0, rate1;
+	uint8_t spd_byte0;
+	uint16_t rate0;
 	msr_t msr;
 
 	spd_byte0 = spd_read_byte(DIMM0, SPD_REFRESH);
@@ -222,17 +253,17 @@ static void set_refresh_rate(void)
 	}
 	rate0 = REF_RATE[spd_byte0];
 
-	spd_byte1 = spd_read_byte(DIMM1, SPD_REFRESH);
-	spd_byte1 &= 0xF;
-	if (spd_byte1 > 5) {
-		spd_byte1 = 5;
-	}
-	rate1 = REF_RATE[spd_byte1];
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_REFRESH);
+	// spd_byte1 &= 0xF;
+	// if (spd_byte1 > 5) {
+	// 	spd_byte1 = 5;
+	// }
+	// rate1 = REF_RATE[spd_byte1];
 
-	/* Use the faster rate (lowest number) */
-	if (rate0 > rate1) {
-		rate0 = rate1;
-	}
+	// /* Use the faster rate (lowest number) */
+	// if (rate0 > rate1) {
+	// 	rate0 = rate1;
+	// }
 
 	msr = rdmsr(MC_CF07_DATA);
 	msr.lo |= ((rate0 * (GeodeLinkSpeed() / 2)) / 16)
@@ -303,26 +334,34 @@ static void setCAS(void)
 ;*	Destroys: We really use everything !
 ;*****************************************************************************/
 	uint16_t glspeed;
-	uint8_t spd_byte, casmap0, casmap1;
+	uint8_t spd_byte, casmap0;
 	msr_t msr;
 
 	glspeed = GeodeLinkSpeed();
 
 	casmap0 = getcasmap(DIMM0, glspeed);
-	casmap1 = getcasmap(DIMM1, glspeed);
+	// casmap1 = getcasmap(DIMM1, glspeed);
 
 	/*********************	CAS_LAT MAP COMPARE	***************************/
+	// if (casmap0 == 0) {
+	// 	spd_byte = CASDDR[__builtin_ctz(casmap1)];
+	// } else if (casmap1 == 0) {
+	// 	spd_byte = CASDDR[__builtin_ctz(casmap0)];
+	// } else if ((casmap0 &= casmap1)) {
+	// 	spd_byte = CASDDR[__builtin_ctz(casmap0)];
+	// } else {
+	// 	printk(BIOS_EMERG, "DIMM CAS Latencies not compatible\n");
+	// 	post_code(ERROR_DIFF_DIMMS);
+	// 	hcf();
+	// }
+
 	if (casmap0 == 0) {
-		spd_byte = CASDDR[__builtin_ctz(casmap1)];
-	} else if (casmap1 == 0) {
-		spd_byte = CASDDR[__builtin_ctz(casmap0)];
-	} else if ((casmap0 &= casmap1)) {
-		spd_byte = CASDDR[__builtin_ctz(casmap0)];
-	} else {
-		printk(BIOS_EMERG, "DIMM CAS Latencies not compatible\n");
-		post_code(ERROR_DIFF_DIMMS);
-		hcf();
-	}
+        printk(BIOS_EMERG, "DIMM0 has no valid CAS settings\n");
+        post_code(ERROR_DIFF_DIMMS);
+        hcf();
+    }
+
+    spd_byte = CASDDR[__builtin_ctz(casmap0)];
 
 	msr = rdmsr(MC_CF8F_DATA);
 	msr.lo &= ~(7 << CF8F_LOWER_CAS_LAT_SHIFT);
@@ -333,7 +372,7 @@ static void setCAS(void)
 static void set_latencies(void)
 {
 	uint32_t memspeed, dimm_setting;
-	uint8_t spd_byte0, spd_byte1;
+	uint8_t spd_byte0, clocks;
 	msr_t msr;
 
 	memspeed = GeodeLinkSpeed() / 2;
@@ -345,80 +384,80 @@ static void set_latencies(void)
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_tRAS);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_tRAS);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
 
 	/* (ns/(1/MHz) = (us*MHz)/1000 = clocks/1000 = clocks) */
-	spd_byte1 = (spd_byte0 * memspeed) / 1000;
+	clocks = (spd_byte0 * memspeed) / 1000;
 	if (((spd_byte0 * memspeed) % 1000)) {
-		++spd_byte1;
+		++clocks;
 	}
-	dimm_setting |= spd_byte1 << CF8F_LOWER_ACT2PRE_SHIFT;
+	dimm_setting |= clocks << CF8F_LOWER_ACT2PRE_SHIFT;
 
 	/* tRP */
 	spd_byte0 = spd_read_byte(DIMM0, SPD_tRP);
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_tRP);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_tRP);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
 
 	/* (ns/(1/MHz) = (us*MHz)/1000 = clocks/1000 = clocks) */
-	spd_byte1 = ((spd_byte0 >> 2) * memspeed) / 1000;
+	clocks = ((spd_byte0 >> 2) * memspeed) / 1000;
 	if ((((spd_byte0 >> 2) * memspeed) % 1000)) {
-		++spd_byte1;
+		++clocks;
 	}
-	dimm_setting |= spd_byte1 << CF8F_LOWER_PRE2ACT_SHIFT;
+	dimm_setting |= clocks << CF8F_LOWER_PRE2ACT_SHIFT;
 
 	/* tRCD */
 	spd_byte0 = spd_read_byte(DIMM0, SPD_tRCD);
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_tRCD);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_tRCD);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
 
 	/* (ns/(1/MHz) = (us*MHz)/1000 = clocks/1000 = clocks) */
-	spd_byte1 = ((spd_byte0 >> 2) * memspeed) / 1000;
+	clocks = ((spd_byte0 >> 2) * memspeed) / 1000;
 	if ((((spd_byte0 >> 2) * memspeed) % 1000)) {
-		++spd_byte1;
+		++clocks;
 	}
-	dimm_setting |= spd_byte1 << CF8F_LOWER_ACT2CMD_SHIFT;
+	dimm_setting |= clocks << CF8F_LOWER_ACT2CMD_SHIFT;
 
 	/* tRRD */
 	spd_byte0 = spd_read_byte(DIMM0, SPD_tRRD);
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_tRRD);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_tRRD);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
 
 	/* (ns/(1/MHz) = (us*MHz)/1000 = clocks/1000 = clocks) */
-	spd_byte1 = ((spd_byte0 >> 2) * memspeed) / 1000;
+	clocks = ((spd_byte0 >> 2) * memspeed) / 1000;
 	if ((((spd_byte0 >> 2) * memspeed) % 1000)) {
-		++spd_byte1;
+		++clocks;
 	}
-	dimm_setting |= spd_byte1 << CF8F_LOWER_ACT2ACT_SHIFT;
+	dimm_setting |= clocks << CF8F_LOWER_ACT2ACT_SHIFT;
 
 	/* tRC = tRP + tRAS */
 	dimm_setting |= (((dimm_setting >> CF8F_LOWER_ACT2PRE_SHIFT) & 0x0F) +
@@ -437,24 +476,24 @@ static void set_latencies(void)
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_tRFC);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	if (spd_byte0 < spd_byte1) {
-		spd_byte0 = spd_byte1;
-	}
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_tRFC);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// if (spd_byte0 < spd_byte1) {
+	// 	spd_byte0 = spd_byte1;
+	// }
 
 	if (spd_byte0) {
 		/* (ns/(1/MHz) = (us*MHz)/1000 = clocks/1000 = clocks) */
-		spd_byte1 = (spd_byte0 * memspeed) / 1000;
+		clocks = (spd_byte0 * memspeed) / 1000;
 		if (((spd_byte0 * memspeed) % 1000)) {
-			++spd_byte1;
+			++clocks;
 		}
 	} else {		/* Not all SPDs have tRFC setting. Use this formula tRFC = tRC + 1 clk */
-		spd_byte1 = ((dimm_setting >> CF8F_LOWER_ACT2ACTREF_SHIFT) & 0x0F) + 1;
+		clocks = ((dimm_setting >> CF8F_LOWER_ACT2ACTREF_SHIFT) & 0x0F) + 1;
 	}
-	dimm_setting = spd_byte1 << CF1017_LOWER_REF2ACT_SHIFT;	/* note this clears the cf8f dimm setting */
+	dimm_setting = clocks << CF1017_LOWER_REF2ACT_SHIFT;	/* note this clears the cf8f dimm setting */
 	msr = rdmsr(MC_CF1017_DATA);
 	msr.lo &= ~(0x1F << CF1017_LOWER_REF2ACT_SHIFT);
 	msr.lo |= dimm_setting;
@@ -471,23 +510,23 @@ static void set_latencies(void)
 
 static void set_extended_mode_registers(void)
 {
-	uint8_t spd_byte0, spd_byte1;
+	uint8_t spd_byte0;
 	msr_t msr;
 	spd_byte0 = spd_read_byte(DIMM0, SPD_DEVICE_ATTRIBUTES_GENERAL);
 	if (spd_byte0 == 0xFF) {
 		spd_byte0 = 0;
 	}
-	spd_byte1 = spd_read_byte(DIMM1, SPD_DEVICE_ATTRIBUTES_GENERAL);
-	if (spd_byte1 == 0xFF) {
-		spd_byte1 = 0;
-	}
-	spd_byte1 &= spd_byte0;
+	// spd_byte1 = spd_read_byte(DIMM1, SPD_DEVICE_ATTRIBUTES_GENERAL);
+	// if (spd_byte1 == 0xFF) {
+	// 	spd_byte1 = 0;
+	// }
+	// spd_byte1 &= spd_byte0;
 
 	msr = rdmsr(MC_CF07_DATA);
-	if (spd_byte1 & 1) {	/* Drive Strength Control */
+	if (spd_byte0 & 1) {	/* Drive Strength Control */
 		msr.lo |= CF07_LOWER_EMR_DRV_SET;
 	}
-	if (spd_byte1 & 2) {	/* FET Control */
+	if (spd_byte0 & 2) {	/* FET Control */
 		msr.lo |= CF07_LOWER_EMR_QFC_SET;
 	}
 	wrmsr(MC_CF07_DATA, msr);
@@ -562,13 +601,13 @@ void sdram_set_spd_registers(const struct mem_controller *ctrl)
 		post_code(ERROR_UNSUPPORTED_DIMM);
 		hcf();
 	}
-	banner("Check DIMM 1");
-	spd_byte = spd_read_byte(DIMM1, SPD_MODULE_ATTRIBUTES);
-	if ((spd_byte != 0xFF) && (spd_byte & 3)) {
-		printk(BIOS_EMERG, "DIMM1 NOT COMPATIBLE\n");
-		post_code(ERROR_UNSUPPORTED_DIMM);
-		hcf();
-	}
+	// banner("Check DIMM 1");
+	// spd_byte = spd_read_byte(DIMM1, SPD_MODULE_ATTRIBUTES);
+	// if ((spd_byte != 0xFF) && (spd_byte & 3)) {
+	// 	printk(BIOS_EMERG, "DIMM1 NOT COMPATIBLE\n");
+	// 	post_code(ERROR_UNSUPPORTED_DIMM);
+	// 	hcf();
+	// }
 
 	post_code(POST_MEM_SETUP2);	// post_72h
 	banner("Check DDR MAX");
@@ -580,9 +619,9 @@ void sdram_set_spd_registers(const struct mem_controller *ctrl)
 	post_code(POST_MEM_SETUP3);	// post_73h
 	banner("AUTOSIZE DIMM 0");
 	auto_size_dimm(DIMM0);
-	post_code(POST_MEM_SETUP4);	// post_74h
-	banner("AUTOSIZE DIMM 1");
-	auto_size_dimm(DIMM1);
+	// post_code(POST_MEM_SETUP4);	// post_74h
+	// banner("AUTOSIZE DIMM 1");
+	// auto_size_dimm(DIMM1);
 
 	/* Set CAS latency */
 	banner("set cas latency");
